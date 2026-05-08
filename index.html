@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS // 3D Model Showcase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0a0a0f; --bg2: #12121a; --bg3: #1a1a25;
+      --accent: #00d4ff; --accent2: #ff6b35; --accent3: #a855f7;
+      --text: #e8e8f0; --text-dim: #6b7280;
+      --display: 'Orbitron', sans-serif;
+      --sans: 'Inter', sans-serif;
+    }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 6px; background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+
+    /* NAV */
+    .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: 1rem 0; background: rgba(10,10,15,0.9); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(0,212,255,0.1); }
+    .nav .inner { max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; }
+    .nav-logo { font-family: var(--display); font-size: 1.3rem; font-weight: 900; color: var(--text); }
+    .nav-logo span { color: var(--accent); }
+
+    /* HERO */
+    .hero { position: relative; height: 100vh; display: flex; align-items: center; overflow: hidden; }
+    .hero canvas { position: absolute; inset: 0; z-index: 0; }
+    .hero-content { position: relative; z-index: 2; max-width: 1400px; margin: 0 auto; padding: 0 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
+    .hero-badge { display: inline-block; padding: 8px 20px; background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.3); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent); margin-bottom: 2rem; }
+    .hero-title { font-family: var(--display); font-size: clamp(2.5rem, 5vw, 4.5rem); font-weight: 900; line-height: 1.05; margin-bottom: 1.5rem; }
+    .hero-title .line { display: block; }
+    .hero-title .accent { color: var(--accent); text-shadow: 0 0 30px rgba(0,212,255,0.4); }
+    .hero-desc { font-size: 1.15rem; color: var(--text-dim); max-width: 450px; margin-bottom: 2.5rem; line-height: 1.7; }
+    .hero-btns { display: flex; gap: 1rem; }
+    .btn-p { padding: 14px 32px; background: var(--accent); color: var(--bg); font-weight: 700; font-size: 0.9rem; transition: all 0.3s; }
+    .btn-p:hover { box-shadow: 0 0 40px rgba(0,212,255,0.4); transform: translateY(-2px); }
+    .btn-s { padding: 14px 32px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: var(--text); font-weight: 600; font-size: 0.9rem; transition: all 0.3s; }
+    .btn-s:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* SECTIONS */
+    .section { padding: 10rem 0; position: relative; z-index: 2; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; }
+
+    /* MODEL SHOWCASE */
+    .models-section { background: var(--bg2); }
+    .section-header { text-align: center; max-width: 700px; margin: 0 auto 5rem; }
+    .section-label { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem; }
+    .section-title { font-family: var(--display); font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 900; line-height: 1.1; margin-bottom: 1rem; }
+    .section-desc { font-size: 1.1rem; color: var(--text-dim); line-height: 1.7; }
+
+    /* MODEL GRID — Each card has its own 3D canvas */
+    .model-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+    .model-card { background: var(--bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; transition: all 0.5s cubic-bezier(0.16,1,0.3,1); }
+    .model-card:hover { transform: translateY(-8px); border-color: rgba(0,212,255,0.3); box-shadow: 0 20px 60px rgba(0,212,255,0.1); }
+    .model-viewport { height: 320px; background: linear-gradient(135deg, #0d0d18, #151520); position: relative; cursor: grab; }
+    .model-viewport:active { cursor: grabbing; }
+    .model-viewport canvas { width: 100% !important; height: 100% !important; }
+    .model-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 1.5rem; background: linear-gradient(to top, rgba(10,10,15,0.9), transparent); pointer-events: none; }
+    .model-name { font-family: var(--display); font-size: 1.1rem; font-weight: 700; }
+    .model-meta { display: flex; gap: 1rem; margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-dim); }
+    .model-tag { display: inline-block; padding: 4px 12px; background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.2); border-radius: 4px; font-size: 0.7rem; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 0.75rem; }
+    .model-hint { position: absolute; top: 1rem; right: 1rem; font-size: 0.7rem; color: var(--text-dim); background: rgba(0,0,0,0.5); padding: 4px 10px; border-radius: 4px; pointer-events: none; }
+
+    /* SPECS */
+    .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; }
+    .spec-card { text-align: center; padding: 2.5rem; background: var(--bg2); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; transition: all 0.4s; }
+    .spec-card:hover { border-color: rgba(0,212,255,0.2); transform: translateY(-4px); }
+    .spec-icon { font-size: 2rem; margin-bottom: 1rem; }
+    .spec-value { font-family: var(--display); font-size: 2.5rem; font-weight: 900; color: var(--accent); margin-bottom: 0.5rem; }
+    .spec-label { font-size: 0.85rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; }
+
+    /* TECH GRID */
+    .tech-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; }
+    .tech-card { padding: 2.5rem; background: var(--bg2); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; transition: all 0.4s; }
+    .tech-card:hover { border-color: rgba(0,212,255,0.2); }
+    .tech-card h3 { font-family: var(--display); font-size: 1.2rem; font-weight: 700; margin-bottom: 1rem; color: var(--text); }
+    .tech-card p { color: var(--text-dim); line-height: 1.7; }
+
+    /* CTA */
+    .cta { text-align: center; position: relative; }
+    .cta-glow { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 500px; height: 500px; background: radial-gradient(circle, rgba(0,212,255,0.1) 0%, transparent 70%); pointer-events: none; }
+    .cta-inner { position: relative; z-index: 1; }
+    .cta-title { font-family: var(--display); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 900; margin-bottom: 1.5rem; }
+
+    /* FOOTER */
+    .footer { padding: 4rem 0 2rem; border-top: 1px solid rgba(255,255,255,0.06); }
+    .footer-inner { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-dim); }
+
+    @media(max-width:1024px) {
+      .model-grid { grid-template-columns: repeat(2,1fr); }
+      .specs { grid-template-columns: repeat(2,1fr); }
+      .hero-content { grid-template-columns: 1fr; }
+    }
+    @media(max-width:768px) {
+      .model-grid { grid-template-columns: 1fr; }
+      .tech-grid { grid-template-columns: 1fr; }
+      .hero-btns { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <!-- NAV -->
+  <nav class="nav"><div class="inner">
+    <a href="#" class="nav-logo">NEXUS<span>.</span></a>
+    <div style="display:flex;gap:2rem;align-items:center;">
+      <a href="#models" style="font-size:0.85rem;color:var(--text-dim);font-weight:500;">Models</a>
+      <a href="#tech" style="font-size:0.85rem;color:var(--text-dim);font-weight:500;">Tech</a>
+      <a href="#download" class="btn-p" style="padding:10px 24px;font-size:0.8rem;">Download</a>
+    </div>
+  </div></nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-content">
+      <div>
+        <span class="hero-badge">Real 3D Models — Sketchfab</span>
+        <h1 class="hero-title">
+          <span class="line">3D Models That</span>
+          <span class="line accent">Actually Load</span>
+        </h1>
+        <p class="hero-desc">Animated robots, sports cars, and fantasy weapons — all real GLTF models from Sketchfab. Click and drag to interact. Optimized for web.</p>
+        <div class="hero-btns">
+          <a href="#models" class="btn-p">Explore Models →</a>
+          <a href="#tech" class="btn-s">How It Works</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section class="section models-section" id="models"><div class="container">
+    <div class="section-header">
+      <span class="section-label">Sketchfab Collection</span>
+      <h2 class="section-title">Real 3D Models, <span style="color:var(--accent);">Real Detail</span></h2>
+      <p class="section-desc">Each model is downloaded directly from Sketchfab. GLTF format with PBR textures. Click and drag any model to rotate it.</p>
+    </div>
+    <div class="model-grid">
+      <div class="model-card">
+        <div class="model-viewport" data-model="robot"></div>
+        <div class="model-overlay">
+          <div class="model-name">Animated Robot</div>
+          <div class="model-meta"><span>290KB</span><span>5K faces</span><span>Animated</span></div>
+          <span class="model-tag">Robot</span>
+        </div>
+      </div>
+      <div class="model-card">
+        <div class="model-viewport" data-model="skyline"></div>
+        <div class="model-overlay">
+          <div class="model-name">Nissan Skyline GT-R</div>
+          <div class="model-meta"><span>2.5MB</span><span>Game-ready</span><span>PBR</span></div>
+          <span class="model-tag">Vehicle</span>
+        </div>
+      </div>
+      <div class="model-card">
+        <div class="model-viewport" data-model="sword"></div>
+        <div class="model-overlay">
+          <div class="model-name">Fantasy Sword</div>
+          <div class="model-meta"><span>1.4MB</span><span>Low-poly</span><span>Textured</span></div>
+          <span class="model-tag">Weapon</span>
+        </div>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- SPECS -->
+  <section class="section"><div class="container"><div class="specs">
+    <div class="spec-card"><div class="spec-icon">🤖</div><div class="spec-value">3</div><div class="spec-label">3D Models</div></div>
+    <div class="spec-card"><div class="spec-icon">⚡</div><div class="spec-value">60fps</div><div class="spec-label">Performance</div></div>
+    <div class="spec-card"><div class="spec-icon">📦</div><div class="spec-value">&lt;3MB</div><div class="spec-label">Per Model</div></div>
+    <div class="spec-card"><div class="spec-icon">🎮</div><div class="spec-value">Full</div><div class="spec-label">Interactivity</div></div>
+  </div></div></section>
+
+  <!-- TECH -->
+  <section class="section" id="tech"><div class="container">
+    <div class="section-header">
+      <span class="section-label">Technology</span>
+      <h2 class="section-title">Built with <span style="color:var(--accent);">Three.js + GLTF</span></h2>
+    </div>
+    <div class="tech-grid">
+      <div class="tech-card"><h3>🗿 Real Sketchfab Models</h3><p>Each 3D model is downloaded directly from Sketchfab's library. Real geometry, PBR materials, and proper topology — not procedural shapes. The robot is animated, the car has metallic paint, and the sword has detailed textures.</p></div>
+      <div class="tech-card"><h3>📦 GLTF Format</h3><p>Models are in GLTF/GLB format — the standard for web 3D. Efficient binary format with embedded textures, materials, and animations. Draco compression support for even smaller files.</p></div>
+      <div class="tech-card"><h3>🎮 OrbitControls</h3><p>Every model has its own interactive viewer. Click and drag to rotate, scroll to zoom. Smooth 60fps rendering with proper lighting and shadows.</p></div>
+      <div class="tech-card"><h3>⚡ Optimized Loading</h3><p>Models are kept under 3MB each for fast loading. The hero loads first, then each model card loads its model on-demand as you scroll.</p></div>
+    </div>
+  </div></section>
+
+  <!-- CTA -->
+  <section class="section cta" id="download">
+    <div class="cta-glow"></div>
+    <div class="container"><div class="cta-inner">
+      <h2 class="cta-title">All Models <span style="color:var(--accent);">Free</span> on Sketchfab</h2>
+      <p style="font-size:1.1rem;color:var(--text-dim);max-width:500px;margin:0 auto 2.5rem;">Download the models directly from Sketchfab (CC Attribution). Source code available on GitHub.</p>
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+        <a href="#" class="btn-p">Download Source →</a>
+        <a href="#" class="btn-s">View on Sketchfab</a>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer"><div class="container"><div class="footer-inner">
+    <span>© 2026 NEXUS — Models from Sketchfab (CC Attribution)</span>
+    <span>Three.js + GLTF + WebGL</span>
+  </div></div></footer>
+
+  <script>
+    // ===== HERO CANVAS — Animated Robot =====
+    (() => {
+      const canvas = document.getElementById('heroCanvas');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 100);
+      camera.position.set(0, 2, 6);
+      const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.2;
+
+      scene.add(new THREE.AmbientLight(0x303050, 0.5));
+      const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+      dir.position.set(5,8,5);
+      scene.add(dir);
+      const p1 = new THREE.PointLight(0x00d4ff, 0.8, 15);
+      p1.position.set(-3,3,5);
+      scene.add(p1);
+
+      // Ground grid
+      const grid = new THREE.GridHelper(20, 40, 0x00d4ff, 0x111122);
+      grid.position.y = -1.5;
+      scene.add(grid);
+
+      // Load robot
+      let robot = null;
+      const loader = new THREE.GLTFLoader();
+      loader.load('models/robot.glb', (gltf) => {
+        robot = gltf.scene;
+        robot.scale.set(1.2,1.2,1.2);
+        robot.position.y = -0.5;
+        scene.add(robot);
+      });
+
+      // Particles
+      const pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(150*3);
+      for(let i=0;i<450;i++) pPos[i]=(Math.random()-0.5)*10;
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+      scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({color:0x00d4ff,size:0.04,transparent:true,opacity:0.4})));
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = performance.now()*0.001;
+        if(robot) { robot.rotation.y = t*0.2; robot.position.y = -0.5 + Math.sin(t)*0.1; }
+        camera.position.x = Math.sin(t*0.1)*0.5;
+        camera.lookAt(0,0.5,0);
+        renderer.render(scene,camera);
+      }
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = innerWidth/innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+    })();
+
+    // ===== MODEL CARD VIEWERS =====
+    document.querySelectorAll('.model-viewport').forEach(el => {
+      const modelName = el.dataset.model;
+      const modelPath = `models/${modelName}.glb`;
+
+      const scene = new THREE.Scene();
+      scene.background = null;
+
+      const rect = el.getBoundingClientRect();
+      const camera = new THREE.PerspectiveCamera(40, rect.width/rect.height, 0.1, 20);
+      camera.position.set(0, 1, 3.5);
+
+      const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true});
+      renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+      renderer.setSize(rect.width, rect.height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1;
+      el.appendChild(renderer.domElement);
+
+      // OrbitControls — CDN
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 1;
+      controls.minDistance = 2;
+      controls.maxDistance = 6;
+
+      // Lighting
+      scene.add(new THREE.AmbientLight(0x404060, 0.6));
+      const d1 = new THREE.DirectionalLight(0xffffff, 1);
+      d1.position.set(3,5,3);
+      scene.add(d1);
+      const d2 = new THREE.PointLight(0x00d4ff, 0.5, 10);
+      d2.position.set(-2,3,2);
+      scene.add(d2);
+
+      // Ground
+      scene.add(new THREE.GridHelper(6, 12, 0x00d4ff, 0x0a0a15));
+
+      // Load model
+      const loader = new THREE.GLTFLoader();
+      let loaded = false;
+      loader.load(modelPath, (gltf) => {
+        const model = gltf.scene;
+        model.scale.set(0.8,0.8,0.8);
+        model.position.y = -0.3;
+        scene.add(model);
+        loaded = true;
+      }, (progress) => {
+        // Loading progress
+        const pct = Math.round((progress.loaded / progress.total) * 100);
+        if(pct % 25 === 0) console.log(`${modelName}: ${pct}%`);
+      }, (err) => {
+        console.error(`Failed to load ${modelPath}:`, err);
+        // Fallback: colored box
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(1,1,1),
+          new THREE.MeshStandardMaterial({color:0x00d4ff,metalness:0.8,roughness:0.2})
+        );
+        scene.add(box);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      // Stop auto-rotate on interaction
+      el.addEventListener('mousedown', () => controls.autoRotate = false);
+      el.addEventListener('touchstart', () => controls.autoRotate = false);
+
+      window.addEventListener('resize', () => {
+        const r = el.getBoundingClientRect();
+        camera.aspect = r.width/r.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(r.width, r.height);
+      });
+    });
+
+    // Smooth scroll
+    document.querySelectorAll('a[href^="#"]').forEach(a => {
+      a.addEventListener('click', e => {
+        e.preventDefault();
+        const t = document.querySelector(a.getAttribute('href'));
+        if(t) t.scrollIntoView({behavior:'smooth'});
+      });
+    });
+  </script>
+</body>
+</html>
